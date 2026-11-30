@@ -101,7 +101,7 @@ using namespace std;
 
 chrono::steady_clock::duration g_pluginsLoadingTime{};
 
-enum tb_stat {tb_saved, tb_unsaved, tb_ro, tb_monitored};
+enum tb_stat {tb_saved, tb_unsaved, tb_ro, tb_rosys, tb_monitored};
 #define DIR_LEFT true
 #define DIR_RIGHT false
 
@@ -1006,12 +1006,8 @@ bool Notepad_plus::saveGUIParams()
 
 	if (_findReplaceDlg.getHSelf() != NULL)
 	{
-		::GetWindowPlacement(_findReplaceDlg.getHSelf(), &posInfo);
-
-		nppGUI._findWindowPos.left = posInfo.rcNormalPosition.left;
-		nppGUI._findWindowPos.top = posInfo.rcNormalPosition.top;
-		nppGUI._findWindowPos.right = posInfo.rcNormalPosition.right;
-		nppGUI._findWindowPos.bottom = posInfo.rcNormalPosition.bottom;
+		// Screen coordinates, as expected by SetWindowPos in FindReplaceDlg::doDialog
+		::GetWindowRect(_findReplaceDlg.getHSelf(), &nppGUI._findWindowPos);
 	}
 
 	saveDockingParams();
@@ -6033,7 +6029,7 @@ void Notepad_plus::getTaskListInfo(TaskListInfo* tli)
 	{
 		BufferID bufID = _pDocTab->getBufferByIndex(i);
 		Buffer * b = MainFileManager.getBufferByID(bufID);
-		int status = b->isMonitoringOn()?tb_monitored:(b->isReadOnly()?tb_ro:(b->isDirty()?tb_unsaved:tb_saved));
+		int status = b->isMonitoringOn() ? tb_monitored : (b->getFileReadOnly() ? tb_rosys : b->getUserReadOnly() ? tb_ro : (b->isDirty() ? tb_unsaved : tb_saved));
 		tli->_openedDocInfoList.push_back(OpenedDocInfo(currentView(), i, b->getFullPathName(), status, (void *)bufID, b->getDocColorId()));
 	}
 
@@ -6041,7 +6037,7 @@ void Notepad_plus::getTaskListInfo(TaskListInfo* tli)
 	{
 		BufferID bufID = _pNonDocTab->getBufferByIndex(i);
 		Buffer * b = MainFileManager.getBufferByID(bufID);
-		int status = b->isMonitoringOn()?tb_monitored:(b->isReadOnly()?tb_ro:(b->isDirty()?tb_unsaved:tb_saved));
+		int status = b->isMonitoringOn()?tb_monitored:(b->getFileReadOnly() ? tb_rosys : b->getUserReadOnly() ? tb_ro : (b->isDirty() ? tb_unsaved : tb_saved));
 		tli->_openedDocInfoList.push_back(OpenedDocInfo(otherView(), i, b->getFullPathName(), status, (void *)bufID, b->getDocColorId()));
 	}
 }
@@ -7475,6 +7471,9 @@ bool Notepad_plus::reloadLang()
 	updateCommandShortcuts();
 
 	_accelerator.updateFullMenu();
+
+	// The menu updates above clear the Encoding marks: set them again
+	checkUnicodeMenuItems();
 
 	_scintaccelerator.updateKeys();
 
