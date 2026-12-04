@@ -268,11 +268,11 @@ void Notepad_plus_Window::init(HINSTANCE hInst, HWND parent, const wchar_t *cmdL
 	if ( !nppParams.getNativeLang()) {
 		auto fn = localizationSwitcher.getFileName();
 		// 获取当前的语言
-		wstring lang = L"English";
+		std::wstring lang = L"English";
 		wchar_t localeName[LOCALE_NAME_MAX_LENGTH] = { 0 };
 		if (GetUserDefaultLocaleName(localeName, LOCALE_NAME_MAX_LENGTH))
 		{
-			if (wstring(localeName).find(L"zh-CN") != wstring::npos) {
+			if (std::wstring(localeName).find(L"zh-CN") != std::wstring::npos) {
 				localizationSwitcher.setFileName("chineseSimplified.xml");
 				localizationSwitcher.switchToLang(L"中文简体");
 				::SendMessage(_hSelf, NPPM_INTERNAL_RELOADNATIVELANG, TRUE, 0);
@@ -280,8 +280,8 @@ void Notepad_plus_Window::init(HINSTANCE hInst, HWND parent, const wchar_t *cmdL
 
 				// 开启暗黑模式
 				// Parameters.cpp 7793
-				wstring configXml = nppDir; // <- load default dark mode for first.
-				wstring themePath = nppDir; // <- load default dark mode for first.
+				std::wstring configXml = nppDir; // <- load default dark mode for first.
+				std::wstring themePath = nppDir; // <- load default dark mode for first.
 				pathAppend(configXml, L"config.xml");
 				pathAppend(themePath, L"themes\\DarkModeDefault.xml");
 				if (!doesFileExist(configXml.c_str())) {
@@ -337,22 +337,22 @@ void Notepad_plus_Window::init(HINSTANCE hInst, HWND parent, const wchar_t *cmdL
 				NppDarkMode::refreshDarkMode(_hSelf, true);
 				*/
 			}
-			else if (wstring(localeName).find(L"zh-HK") != wstring::npos) {
+			else if (std::wstring(localeName).find(L"zh-HK") != std::wstring::npos) {
 				localizationSwitcher.setFileName("hongKongCantonese.xml");
 				localizationSwitcher.switchToLang(L"香港繁體");
 				::SendMessage(_hSelf, NPPM_INTERNAL_RELOADNATIVELANG, TRUE, 0);
 			}
-			else if (wstring(localeName).find(L"zh-TW") != wstring::npos) {
+			else if (std::wstring(localeName).find(L"zh-TW") != std::wstring::npos) {
 				localizationSwitcher.setFileName("taiwaneseMandarin.xml");
 				localizationSwitcher.switchToLang(L"台灣繁體");
 				::SendMessage(_hSelf, NPPM_INTERNAL_RELOADNATIVELANG, TRUE, 0);
 			}
-			else if (wstring(localeName).find(L"ja-JP") != wstring::npos) {
+			else if (std::wstring(localeName).find(L"ja-JP") != std::wstring::npos) {
 				localizationSwitcher.setFileName("japanese.xml");
 				localizationSwitcher.switchToLang(L"日本語");
 				::SendMessage(_hSelf, NPPM_INTERNAL_RELOADNATIVELANG, TRUE, 0);
 			}
-			else if (wstring(localeName).find(L"ko-KR") != wstring::npos) {
+			else if (std::wstring(localeName).find(L"ko-KR") != std::wstring::npos) {
 				localizationSwitcher.setFileName("korean.xml");
 				localizationSwitcher.switchToLang(L"???");
 				::SendMessage(_hSelf, NPPM_INTERNAL_RELOADNATIVELANG, TRUE, 0);
