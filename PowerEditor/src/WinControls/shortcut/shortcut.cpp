@@ -15,15 +15,30 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-#include <memory>
+#include "shortcut.h"
+
+#include <windows.h>
+
 #include <algorithm>
 #include <array>
-#include "shortcut.h"
+#include <cstdio>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <Scintilla.h>
+
+#include "FindReplaceDlg_rc.h"
+#include "Notepad_plus_Window.h"
+#include "NppDarkMode.h"
 #include "Parameters.h"
 #include "ScintillaEditView.h"
-#include "resource.h"
-#include "Notepad_plus_Window.h"
+#include "Window.h"
 #include "keys.h"
+#include "localization.h"
+#include "menuCmdID.h"
+#include "resource.h"
+#include "shortcutRc.h"
 
 using namespace std;
 
@@ -223,9 +238,9 @@ KeyIDNAME namedKeyArray[] = {
 #define nbKeys sizeof(namedKeyArray)/sizeof(KeyIDNAME)
 
 #define MAX_MAPSTR_CHARS 16
-map<UCHAR, char[MAX_MAPSTR_CHARS+1]> oemVirtualKeyMap;
+std::map<UCHAR, char[MAX_MAPSTR_CHARS+1]> oemVirtualKeyMap;
 std::vector<UCHAR> oemVkUsedIDs;
-void mapOemVirtualKeys()
+static void mapOemVirtualKeys()
 {
 	const LANGID EN_US = 0x0409;
 	
@@ -291,22 +306,22 @@ void mapOemVirtualKeys()
 	isMapped = true;
 }
 
-string Shortcut::toString() const
+std::wstring Shortcut::toString() const
 {
-	string sc;
+	std::wstring sc;
 	if (!isEnabled())
 		return sc;
 
 	if (_keyCombo._isCtrl)
-		sc += "Ctrl+";
+		sc += L"Ctrl+";
 	if (_keyCombo._isAlt)
-		sc += "Alt+";
+		sc += L"Alt+";
 	if (_keyCombo._isShift)
-		sc += "Shift+";
+		sc += L"Shift+";
 
-	string keyString;
+	std::string keyString;
 	getKeyStrFromVal(_keyCombo._key, keyString);
-	sc += keyString;
+	sc += string2wstring(keyString);
 	return sc;
 }
 
@@ -336,36 +351,36 @@ void Shortcut::setName(const char* menuName, const char* shortcutName)
 	_name[i] = 0;
 }
 
-string ScintillaKeyMap::toString() const
+std::wstring ScintillaKeyMap::toString() const
 {
-	string sc;
+	std::wstring sc;
 	size_t nbCombos = getSize();
 	for (size_t combo = 0; combo < nbCombos; ++combo)
 	{
 		sc += toString(combo);
 		if (combo < nbCombos - 1)
-			sc += " / ";
+			sc += L" / ";
 	}
 	return sc;
 }
 
-string ScintillaKeyMap::toString(size_t index) const
+std::wstring ScintillaKeyMap::toString(size_t index) const
 {
-	string sc = "";
+	std::wstring sc;
 	if (!isEnabled())
 		return sc;
 
 	KeyCombo kc = _keyCombos[index];
 	if (kc._isCtrl)
-		sc += "Ctrl+";
+		sc += L"Ctrl+";
 	if (kc._isAlt)
-		sc += "Alt+";
+		sc += L"Alt+";
 	if (kc._isShift)
-		sc += "Shift+";
+		sc += L"Shift+";
 
-	string keyString;
+	std::string keyString;
 	getKeyStrFromVal(kc._key, keyString);
-	sc += keyString;
+	sc += string2wstring(keyString);
 	return sc;
 }
 
@@ -706,9 +721,9 @@ intptr_t CALLBACK Shortcut::run_dlgProc(UINT Message, WPARAM wParam, LPARAM lPar
 }
 
 // return true if one of CommandShortcuts is deleted. Otherwise false.
-void Accelerator::updateShortcuts() 
+void Accelerator::updateShortcuts()
 {
-	const array<unsigned long, 3> incrFindAccIds = { IDM_SEARCH_FINDNEXT, IDM_SEARCH_FINDPREV, IDM_SEARCH_FINDINCREMENT };
+	static constexpr std::array<unsigned long, 3> incrFindAccIds{ IDM_SEARCH_FINDNEXT, IDM_SEARCH_FINDPREV, IDM_SEARCH_FINDINCREMENT };
 
 	NppParameters& nppParam = NppParameters::getInstance();
 
@@ -754,7 +769,7 @@ void Accelerator::updateShortcuts()
 	{
 		if (macros[i].isEnabled()) 
 		{
-			_pAccelArray[offset].cmd = (WORD)(macros[i].getID());
+			_pAccelArray[offset].cmd = static_cast<WORD>(macros[i].getID());
 			_pAccelArray[offset].fVirt = macros[i].getAcceleratorModifiers();
 			_pAccelArray[offset].key = macros[i].getKeyCombo()._key;
 			++offset;
@@ -765,7 +780,7 @@ void Accelerator::updateShortcuts()
 	{
 		if (userCommands[i].isEnabled())
 		{
-			_pAccelArray[offset].cmd = (WORD)(userCommands[i].getID());
+			_pAccelArray[offset].cmd = static_cast<WORD>(userCommands[i].getID());
 			_pAccelArray[offset].fVirt = userCommands[i].getAcceleratorModifiers();
 			_pAccelArray[offset].key = userCommands[i].getKeyCombo()._key;
 			++offset;
@@ -776,7 +791,7 @@ void Accelerator::updateShortcuts()
 	{
 		if (pluginCommands[i].isEnabled())
 		{
-			_pAccelArray[offset].cmd = (WORD)(pluginCommands[i].getID());
+			_pAccelArray[offset].cmd = static_cast<WORD>(pluginCommands[i].getID());
 			_pAccelArray[offset].fVirt = pluginCommands[i].getAcceleratorModifiers();
 			_pAccelArray[offset].key = pluginCommands[i].getKeyCombo()._key;
 			++offset;
@@ -800,7 +815,7 @@ void Accelerator::updateShortcuts()
 	{
 		tmpIncrFindAccelArray[i] = incrFindAcc[i];
 	}
-	_hIncFindAccTab = ::CreateAcceleratorTable(tmpIncrFindAccelArray, static_cast<int32_t>(nb));
+	_hIncFindAccTab = ::CreateAcceleratorTable(tmpIncrFindAccelArray, static_cast<int>(nb));
 	delete [] tmpIncrFindAccelArray;
 
 	if (_hAccTabSwitch)
@@ -867,15 +882,17 @@ void Accelerator::updateFullMenu()
 	::DrawMenuBar(_hMenuParent);
 }
 
-void Accelerator::updateMenuItemByCommand(const CommandShortcut& csc)
+void Accelerator::updateMenuItemByCommand(const CommandShortcut& csc) const
 {
-	int cmdID = csc.getID();
-	
-	// Ensure that the menu item checks set prior to this update remain in affect.
-	// Ensure that the menu item state is also maintained
-	UINT cmdFlags = GetMenuState(_hAccelMenu, cmdID, MF_BYCOMMAND );
-	cmdFlags = MF_BYCOMMAND | ((cmdFlags&MF_CHECKED) ? MF_CHECKED : MF_UNCHECKED) | ((cmdFlags&MF_DISABLED) ? MF_DISABLED : MF_ENABLED);
-	::ModifyMenu(_hAccelMenu, cmdID, cmdFlags, cmdID, string2wstring(csc.toMenuItemString(), CP_UTF8).c_str());
+	const UINT cmdID = csc.getID();
+	std::wstring text = csc.toMenuItemString();
+
+	MENUITEMINFO mii{};
+	mii.cbSize = sizeof(mii);
+	mii.fMask = MIIM_STRING;
+	mii.dwTypeData = text.data();
+
+	::SetMenuItemInfoW(_hAccelMenu, cmdID, FALSE, &mii);
 }
 
 recordedMacroStep::recordedMacroStep(int iMessage, uptr_t wParam, uptr_t lParam)
@@ -1129,7 +1146,7 @@ void ScintillaAccelerator::updateKeys()
 	for (size_t i = 0; i < nb; ++i)
 	{
 		::SendMessage(_vScintillas[i], SCI_CLEARALLCMDKEYS, 0, 0);
-		for (int32_t j = static_cast<int32_t>(mapSize) - 1; j >= 0; j--) //reverse order, top of the list has highest priority
+		for (auto j = static_cast<int>(mapSize) - 1; j >= 0; --j) // reverse order, top of the list has highest priority
 		{	
 			ScintillaKeyMap skm = map[j];
 			if (skm.isEnabled()) 
@@ -1148,7 +1165,7 @@ void ScintillaAccelerator::updateKeys()
 	}
 }
 
-void ScintillaAccelerator::updateMenuItemByID(const ScintillaKeyMap& skm, int id)
+void ScintillaAccelerator::updateMenuItemByID(const ScintillaKeyMap& skm, int id) const
 {
 	wchar_t cmdName[menuItemStrLenMax];
 	::GetMenuString(_hAccelMenu, id, cmdName, menuItemStrLenMax, MF_BYCOMMAND);
@@ -1162,13 +1179,20 @@ void ScintillaAccelerator::updateMenuItemByID(const ScintillaKeyMap& skm, int id
 		}
 		++i;
 	}
-	wstring menuItem = cmdName;
+
+	std::wstring menuItem = cmdName;
 	if (skm.isEnabled())
 	{
 		menuItem += L"\t";
-		menuItem += string2wstring(skm.toString(), CP_UTF8);
+		menuItem += skm.toString();
 	}
-	::ModifyMenu(_hAccelMenu, id, MF_BYCOMMAND, id, menuItem.c_str());
+
+	MENUITEMINFO mii{};
+	mii.cbSize = sizeof(mii);
+	mii.fMask = MIIM_STRING;
+	mii.dwTypeData = menuItem.data();
+
+	::SetMenuItemInfoW(_hAccelMenu, id, FALSE, &mii);
 	::DrawMenuBar(_hMenuParent);
 }
 
@@ -1227,7 +1251,7 @@ void ScintillaKeyMap::showCurrentSettings()
 
 void ScintillaKeyMap::updateListItem(int index)
 {
-	::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_INSERTSTRING, index, reinterpret_cast<LPARAM>(string2wstring(toString(index), CP_UTF8).c_str()));
+	::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_INSERTSTRING, index, reinterpret_cast<LPARAM>(toString(index).c_str()));
 	::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_DELETESTRING, index+1, 0);
 }
 
@@ -1265,7 +1289,7 @@ intptr_t CALLBACK ScintillaKeyMap::run_dlgProc(UINT Message, WPARAM wParam, LPAR
 
 			for (size_t i = 0; i < _size; ++i)
 			{
-				::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(string2wstring(toString(i), CP_UTF8).c_str()));
+				::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(toString(i).c_str()));
 			}
 			::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_SETCURSEL, 0, 0);
 
@@ -1361,9 +1385,9 @@ intptr_t CALLBACK ScintillaKeyMap::run_dlgProc(UINT Message, WPARAM wParam, LPAR
 					int res = addKeyCombo(_keyCombo);
 					if (res > -1)
 					{
-						if (res == static_cast<int32_t>(oldsize))
+						if (res == static_cast<int>(oldsize))
 						{
-							::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_INSERTSTRING, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(string2wstring(toString(res), CP_UTF8).c_str()));
+							::SendDlgItemMessage(_hSelf, IDC_LIST_KEYS, LB_INSERTSTRING, static_cast<WPARAM>(-1), reinterpret_cast<LPARAM>(toString(res).c_str()));
 						}
 						else
 						{	//update current string, can happen if it was disabled

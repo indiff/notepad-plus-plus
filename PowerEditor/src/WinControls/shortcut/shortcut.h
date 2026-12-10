@@ -17,14 +17,20 @@
 
 #pragma once
 
-#include "shortcutRc.h"
-#include "Scintilla.h"
-#include "StaticDialog.h"
-#include "Common.h"
-#include "menuCmdID.h"
+#include <windows.h>
 
-constexpr int menuItemStrLenMax = 64 + 64;	// Add 64 "units" more for being compatible to the current localization file. See:
-											// https://github.com/notepad-plus-plus/notepad-plus-plus/issues/13556#issuecomment-1518197329
+#include <string>
+#include <vector>
+
+#include <Scintilla.h>
+
+#include "Common.h"
+#include "StaticDialog.h"
+#include "shortcutRc.h"
+
+// Add 64 "units" more for being compatible to the current localization file. See:
+// https://github.com/notepad-plus-plus/notepad-plus-plus/issues/13556#issuecomment-1518197329
+inline constexpr int menuItemStrLenMax = 64 + 64;
 
 class NppParameters;
 
@@ -94,7 +100,7 @@ public:
 		_canModifyName = sc._canModifyName;
 	}
 
-	BYTE getAcceleratorModifiers() {
+	BYTE getAcceleratorModifiers() const {
 		return static_cast<BYTE>( FVIRTKEY | (_keyCombo._isCtrl?FCONTROL:0) | (_keyCombo._isAlt?FALT:0) | (_keyCombo._isShift?FSHIFT:0) );
 	}
 
@@ -140,12 +146,12 @@ public:
 		return (_keyCombo._key != 0);
 	}
 
-	virtual std::string toString() const;					//the hotkey part
-	std::string toMenuItemString() const {					//std::wstring suitable for menu
-		std::string str = _menuName;
+	virtual std::wstring toString() const; // the hotkey part
+	std::wstring toMenuItemString() const { // std::wstring suitable for menu
+		std::wstring str = string2wstring(_menuName);
 		if (isEnabled())
 		{
-			str += "\t";
+			str += L"\t";
 			str += toString();
 		}
 		return str;
@@ -234,8 +240,8 @@ public:
 	bool isEnabled() const override;
 	size_t getSize() const;
 
-	std::string toString() const override;
-	std::string toString(size_t index) const;
+	std::wstring toString() const override;
+	std::wstring toString(size_t index) const;
 
 	int doDialog() override {
 		return static_cast<int>(StaticDialog::myCreateDialogBoxIndirectParam(IDD_SHORTCUTSCINT_DLG, false));
@@ -326,23 +332,24 @@ private:
 class PluginCmdShortcut : public CommandShortcut {
 //friend class NppParameters;
 public:
-	PluginCmdShortcut(const Shortcut& sc, int id, const char*moduleName, unsigned short internalID) :
-		CommandShortcut(sc, id), _id(id), _moduleName(moduleName), _internalID(internalID) {}
+	PluginCmdShortcut(const Shortcut& sc, int id, const std::wstring& moduleName, unsigned short internalID)
+		: CommandShortcut(sc, id), _moduleName(moduleName), _internalID(internalID)
+	{}
+
 	bool isValid() const override {
 		if (!Shortcut::isValid())
 			return false;
-		if ((!_moduleName[0]) || (_internalID == -1))
+		if (_moduleName.empty() || (_internalID == -1))
 			return false;
 		return true;
 	}
-	const char* getModuleName() const { return _moduleName.c_str(); }
-	int getInternalID() const { return _internalID; }
-	unsigned long getID() const { return _id; }
 
-private :
-	unsigned long _id;
-	std::string _moduleName;
-	int _internalID;
+	const wchar_t* getModuleName() const { return _moduleName.c_str(); }
+	int getInternalID() const { return _internalID; }
+
+private:
+	std::wstring _moduleName;
+	int _internalID = -1;
 };
 
 class Accelerator { //Handles accelerator keys for Notepad++ menu, including custom commands
@@ -383,7 +390,7 @@ private:
 	ACCEL *_pAccelArray = nullptr;
 	int _nbAccelItems = 0;
 
-	void updateMenuItemByCommand(const CommandShortcut& csc);
+	void updateMenuItemByCommand(const CommandShortcut& csc) const;
 };
 
 class ScintillaAccelerator {	//Handles accelerator keys for scintilla
@@ -397,5 +404,5 @@ private:
 	HWND _hMenuParent = nullptr;
 	std::vector<HWND> _vScintillas;
 
-	void updateMenuItemByID(const ScintillaKeyMap& skm, int id);
+	void updateMenuItemByID(const ScintillaKeyMap& skm, int id) const;
 };
