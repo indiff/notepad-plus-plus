@@ -25,6 +25,7 @@ jobs:
           # 获取所有失败和取消的 workflow run ID
           echo "正在获取失败和取消的 workflow runs..."
           {
+            gh run list --repo "$GH_REPO" --status queued --limit 1000 --json databaseId --jq '.[].databaseId'
             gh run list --repo "$GH_REPO" --status failure --limit 1000 --json databaseId --jq '.[].databaseId'
             gh run list --repo "$GH_REPO" --status cancelled --limit 1000 --json databaseId --jq '.[].databaseId'
           } | sort -u | while read -r run_id; do
